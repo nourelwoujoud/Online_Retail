@@ -1,0 +1,8 @@
+Étape,Lignes restantes,Lignes supprimées,% du brut
+Données brutes,541909,0,100.0
+Après doublons,536641,5268,99.0
+Après CustomerID manquants,401604,135037,74.1
+Après annulations,392732,8872,72.5
+Après quantités/prix invalides,392692,40,72.5
+Après codes non marchands,391150,1542,72.2
+Après pays Unspecified / European Community,390852,298,72.1
