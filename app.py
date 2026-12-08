@@ -1,6 +1,5 @@
 """
-Application Streamlit : Segmentation clients, Online Retail (UCI 352).
-Phase 6 CRISP-DM : déploiement et valorisation.
+Application Streamlit : Segmentation clients, Online Retail
 
 L'application lit uniquement les fichiers du dossier data/ (exportés par le notebook).
 Lancement :  streamlit run app.py
@@ -150,7 +149,7 @@ present = [s for s in SEG_ORDER if s in set(rfm["Segment"])]
 # ================================================================ 1. CONTEXTE
 if page == "Contexte":
     st.title("Segmentation des clients d'un commerce en ligne")
-    st.caption("Projet n°4, clustering non supervisé, démarche CRISP-DM")
+    
 
     st.info("**Problématique :** peut-on identifier des groupes de clients ayant des comportements d'achat similaires à partir de leur historique de transactions ?")
 
