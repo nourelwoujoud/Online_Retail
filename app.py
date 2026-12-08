@@ -149,7 +149,6 @@ present = [s for s in SEG_ORDER if s in set(rfm["Segment"])]
 # ================================================================ 1. CONTEXTE
 if page == "Contexte":
     st.title("Segmentation des clients d'un commerce en ligne")
-    
 
     st.info("**Problématique :** peut-on identifier des groupes de clients ayant des comportements d'achat similaires à partir de leur historique de transactions ?")
 
@@ -171,7 +170,7 @@ if page == "Contexte":
     )
     st.subheader("Dans cette application")
     st.markdown(
-        "- **Exploration (EDA)** : ventes, clients et effet du nettoyage.\n"
+        "- **Exploration (EDA)** : ventes et effet du nettoyage.\n"
         "- **Modélisation** : modifiez les hyperparamètres (`k`, `eps`, `min_samples`) et observez les scores.\n"
         "- **Segments** : profil de chaque segment et action recommandée.\n"
         "- **Démo** : saisissez R, F, M d'un client pour connaître son segment."
@@ -181,7 +180,7 @@ if page == "Contexte":
 elif page == "Exploration (EDA)":
     st.title("Exploration des données")
     st.caption("Toutes les ventes ci-dessous sont calculées après nettoyage, pour les clients identifiés uniquement.")
-    t_ventes, t_clients, t_net = st.tabs(["Ventes", "Clients", "Nettoyage"])
+    t_ventes, t_net = st.tabs(["Ventes", "Nettoyage"])
 
     with t_ventes:
         vm = load_csv("ventes_mensuelles.csv")
@@ -225,25 +224,6 @@ elif page == "Exploration (EDA)":
             fig.update_traces(texttemplate="%{x:,.0f} £", textposition="outside", cliponaxis=False)
             fig.update_layout(height=420, margin=dict(t=10, b=10, r=60), xaxis_title="£", yaxis_title="")
             st.plotly_chart(fig)
-
-    with t_clients:
-        st.markdown("**Distribution des indicateurs RFM**")
-        mode = st.radio("Valeurs affichées", ["Valeurs brutes", "Après transformation log"], horizontal=True)
-        cols = st.columns(3)
-        for col, (var, nom) in zip(cols, [("Recency", "Récence (jours)"), ("Frequency", "Fréquence (factures)"), ("Monetary", "Montant (£)")]):
-            x = np.log1p(rfm[var]) if mode != "Valeurs brutes" else rfm[var]
-            fig = px.histogram(x=x, nbins=40, template="plotly_white", color_discrete_sequence=[TEAL])
-            fig.update_layout(height=300, margin=dict(t=30, b=10), title=nom, xaxis_title="", yaxis_title="Clients", showlegend=False)
-            col.plotly_chart(fig)
-        st.caption("Les trois indicateurs sont très asymétriques (quelques gros clients tirent l'échelle). La transformation log les rend plus symétriques avant le clustering.")
-
-        st.markdown("**Corrélations entre indicateurs (après log et standardisation)**")
-        corr = rfm[FEATS].corr()
-        corr.index = corr.columns = ["Récence", "Fréquence", "Montant"]
-        fig = px.imshow(corr, text_auto=".2f", color_continuous_scale="RdBu_r", zmin=-1, zmax=1, template="plotly_white")
-        fig.update_layout(height=360, margin=dict(t=10, b=10))
-        st.columns([1, 1])[0].plotly_chart(fig)
-        st.caption("Fréquence et Montant sont fortement liés : les clients qui achètent souvent dépensent davantage. La Récence est liée négativement aux deux.")
 
     with t_net:
         bilan = load_csv("bilan_nettoyage.csv")
@@ -334,18 +314,13 @@ elif page == "Segments":
         w = prof[["% clients", "% CA"]].reset_index().melt(id_vars="Segment", var_name="Indicateur", value_name="%")
         fig = px.bar(w, x="Segment", y="%", color="Indicateur", barmode="group", template="plotly_white",
                      category_orders={"Segment": present}, color_discrete_sequence=[GREY, TEAL])
-        fig.update_layout(height=340, margin=dict(t=10, b=10), xaxis_title="", legend_title_text="")
+        fig.update_layout(height=420, margin=dict(t=10, b=10), xaxis_title="", legend_title_text="")
         st.plotly_chart(fig)
     with c2:
-        st.markdown("**Profil moyen (standardisé)**")
-        z = rfm.groupby("Segment")[FEATS].mean().loc[present]
-        z.columns = ["Récence", "Fréquence", "Montant"]
-        fig = px.imshow(z, text_auto=".2f", color_continuous_scale="RdBu_r", color_continuous_midpoint=0, template="plotly_white", aspect="auto")
-        fig.update_layout(height=340, margin=dict(t=10, b=10))
-        st.plotly_chart(fig)
-
-    st.markdown("**Segments dans le plan PCA**")
-    st.plotly_chart(pca_scatter(rfm["Segment"], SEG_COLORS, present))
+        st.markdown("**Segments dans le plan PCA**")
+        fig = pca_scatter(rfm["Segment"], SEG_COLORS, present)
+        fig.update_layout(height=420)
+        st.plotly_chart(fig, key="scatter_seg")
 
     st.markdown("**Action marketing recommandée**")
     st.dataframe(pd.DataFrame({"Segment": present, "Action": [ACTIONS[s] for s in present]}), hide_index=True)
@@ -360,7 +335,13 @@ elif page == "Segments":
 # ================================================================ 5. DEMO
 else:
     st.title("Démo : dans quel segment est ce client ?")
-    st.caption("Saisissez les trois indicateurs RFM d'un client. Date de référence du modèle : 10 décembre 2011.")
+    try:
+        b = load_model()
+        km, scaler, remap, noms = b["kmeans"], b["scaler"], b["remap"], b["noms"]
+    except Exception as e:
+        st.error(f"Impossible de charger le modèle retenu : {e}")
+        st.stop()
+    st.caption(f"Modèle retenu : K-Means (k = {km.n_clusters}). Saisissez les trois indicateurs RFM d'un client. Date de référence : 10 décembre 2011.")
 
     with st.form("demo"):
         c = st.columns(3)
@@ -370,15 +351,10 @@ else:
         go_btn = st.form_submit_button("Trouver le segment", type="primary")
 
     if go_btn:
-        try:
-            b = load_model()
-            km, scaler, remap, noms = b["kmeans"], b["scaler"], b["remap"], b["noms"]
-            x = pd.DataFrame([[R, F, M]], columns=["Recency", "Frequency", "Monetary"])
-            xs = scaler.transform(np.log1p(x))          # même transformation que l'entraînement
-            seg = noms[int(remap[int(km.predict(xs)[0])])]
-        except Exception as e:
-            st.error(f"Impossible d'appliquer le modèle : {e}")
-            st.stop()
+        x = pd.DataFrame([[R, F, M]], columns=["Recency", "Frequency", "Monetary"])
+        xs = scaler.transform(np.log1p(x))              # même transformation que l'entraînement
+        seg = noms[int(remap[int(km.predict(xs)[0])])]   # prédiction du modèle K-Means retenu
+        dist = km.transform(xs)[0]                       # distance aux centres des segments
 
         st.success(f"Segment : **{seg}**")
         st.write(ACTIONS.get(seg, ""))
@@ -388,6 +364,11 @@ else:
             "Ce client": [R, F, M],
             f"Médiane du segment {seg}": med.round(0).to_numpy(),
         }), hide_index=True)
+        st.markdown("**Proximité aux segments** (distance au centre du segment, plus petite = plus proche)")
+        st.dataframe(pd.DataFrame({
+            "Segment": [noms[int(remap[i])] for i in range(len(dist))],
+            "Distance": dist.round(2),
+        }).sort_values("Distance"), hide_index=True)
 
     with st.expander("Conditions d'utilisation du modèle"):
         st.markdown(
