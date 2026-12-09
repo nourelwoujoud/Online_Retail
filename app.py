@@ -412,8 +412,8 @@ elif page == "Modélisation":
         st.write("")
         with card("db_params"):
             c1, c2 = st.columns(2)
-            eps = c1.slider("eps (rayon du voisinage)", 0.10, 1.50, 0.75, 0.05)
-            ms = c2.slider("min_samples", 3, 30, 6)
+            eps = c1.slider("eps (rayon du voisinage)", 0.10, 1.50, 0.65, 0.05)
+            ms = c2.slider("min_samples", 3, 30, 5)
         st.write("")
         lab = run_dbscan(round(eps, 2), ms)
         show_scores(lab)
@@ -542,7 +542,7 @@ else:
         st.error(f"Impossible de charger le modèle retenu : {e}")
         st.stop()
     header("Démo : dans quel segment est ce client ?",
-           f"Modèle retenu : K-Means (k = {km.n_clusters}). Saisissez les trois indicateurs RFM d'un client. Date de référence : 10 décembre 2011.")
+           f"Modèle retenu : K-Means (k = {km.n_clusters}). Saisissez les trois indicateurs RFM d'un client. Date de référence : 1er décembre 2011.")
 
     with card("form"):
         with st.form("demo", border=False):
